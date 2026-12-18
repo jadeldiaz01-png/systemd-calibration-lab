@@ -1,0 +1,22 @@
+name: Ubuntu systemd calibration (lab only)
+'on':
+  workflow_dispatch:
+permissions: {}
+jobs:
+  calibration:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.run_attempt == '1' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check readiness without starting services
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat /proc/1/comm)" = systemd
+          test -S /run/systemd/private
+          for target in sysinit.target basic.target; do
+            state="$(timeout 5 systemctl show --value --property=ActiveState "$target")"
+            test "$state" = active
+          done
+          timeout 5 systemctl show --value --property=Version >/dev/null
+          printf '%s\n' 'LAB_READY: PID1=systemd; sysinit and basic active; manager replies.' >> "$GITHUB_STEP_SUMMARY"
